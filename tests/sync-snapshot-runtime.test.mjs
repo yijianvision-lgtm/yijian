@@ -198,4 +198,20 @@ const recoveredAfterMetaFailure = await runtime.retrySnapshotCompletion();
 assert.equal(recoveredAfterMetaFailure.completed, true);
 assert.equal(completeCalls, completeCallsBeforeRecovery + 1);
 
+// A crash can leave a durable "prepared" intent after the graph transaction committed.
+// Recovery must update its in-memory state before deciding whether completion can proceed.
+includeIncrementalChange = false;
+const preparedGraph = await local.loadGraph();
+const preparedChecksum = await local.getGraphSnapshotChecksum(preparedGraph.nodes, preparedGraph.links);
+metadata.set("nebulaSnapshotCompletionPending", {
+  snapshotId: deviceId, deviceId, recordType: "graph", snapshotSequence: 17,
+  expectedChecksum: preparedChecksum, status: "prepared", createdAt: Date.now()
+});
+const completeCallsBeforePreparedRecovery = completeCalls;
+const preparedRecovery = await runtime.retrySnapshotCompletion();
+assert.equal(preparedRecovery.completed, true,
+  "A checksum-verified prepared snapshot must proceed to server completion in the same retry.");
+assert.equal(completeCalls, completeCallsBeforePreparedRecovery + 1);
+assert.equal((await local.loadMeta("nebulaSnapshotCompletionPending")).status, "completed");
+
 console.log("NEBULA snapshot runtime integration tests passed.");
