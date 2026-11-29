@@ -66,7 +66,7 @@ export function createNebulaSyncRuntime({ local, provider, workerBaseUrl, fetchI
     return deviceId;
   }
   async function retrySnapshotCompletion() {
-    const pending = await local.loadMeta?.("nebulaSnapshotCompletionPending");
+    let pending = await local.loadMeta?.("nebulaSnapshotCompletionPending");
     if (!pending || pending.status === "discarded") return { pending: false, discarded: pending?.status === "discarded" };
     if (pending.status === "completed") {
       const incremental = await syncGraphChanges({ after: pending.snapshotSequence, deviceId: pending.deviceId });
@@ -79,7 +79,8 @@ export function createNebulaSyncRuntime({ local, provider, workerBaseUrl, fetchI
         await local.saveMeta("nebulaSnapshotCompletionPending", { ...pending, status: "discarded" });
         return { pending: false, discarded: true };
       }
-      await local.saveMeta("nebulaSnapshotCompletionPending", { ...pending, status: "localCommitted" });
+      pending = { ...pending, status: "localCommitted" };
+      await local.saveMeta("nebulaSnapshotCompletionPending", pending);
     }
     if (pending.status !== "localCommitted") return { pending: true, reason: "snapshot-commit-state-unverified" };
     const token = await auth.getAccessToken();
